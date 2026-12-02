@@ -18,7 +18,8 @@ env:
 
 jobs:
   console:
-    runs-on: ubuntu-latest
+    # Build against the same glibc baseline as the existing production image.
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
