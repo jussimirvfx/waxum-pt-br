@@ -140,8 +140,13 @@
         <span class="panel-note" id="proxy-mode">{{#if proxy_configured}}Proxy configurado{{else}}Sem proxy próprio{{/if}}</span>
       </header>
       <form class="panel-body" id="proxy-form">
+        <div class="field" id="proxy-saved" style="margin-bottom:var(--spacing-3)" {{#unless proxy_configured}}hidden{{/unless}}>
+          <label for="proxy-address">Endereço salvo</label>
+          <input id="proxy-address" type="text" value="{{#if proxy_endpoint}}{{proxy_endpoint.address}}{{else}}Endereço indisponível{{/if}}" readonly>
+          <span class="hint" id="proxy-authentication" {{#unless proxy_endpoint.authenticated}}hidden{{/unless}}>Autenticação configurada</span>
+        </div>
         <div class="field">
-          <label for="proxy-url">URL do proxy HTTP CONNECT</label>
+          <label for="proxy-url">Nova URL do proxy HTTP CONNECT</label>
           <input id="proxy-url" type="password" placeholder="http://host:porta" autocomplete="off" maxlength="2048" required>
           <span class="hint">Se exigir autenticação, use http://usuario:senha@host:porta.</span>
         </div>
@@ -303,6 +308,9 @@
         }
         proxyUrl.value = '';
         setText('proxy-mode', result.json.configured ? 'Proxy configurado' : 'Sem proxy próprio');
+        $('proxy-address').value = result.json.endpoint?.address || '';
+        show('proxy-saved', result.json.configured);
+        show('proxy-authentication', result.json.endpoint?.authenticated === true);
         show('proxy-remove', result.json.configured);
         setText('proxy-feedback', 'Configuração salva. Se a sessão estiver ativa, desconecte e conecte novamente para aplicar.');
       } catch (error) {

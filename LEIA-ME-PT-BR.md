@@ -46,4 +46,4 @@ No painel Waxum, abra a sessão de WhatsApp Web e procure **Proxy do número**. 
 
 O proxy vale para a conexão WebSocket com o WhatsApp e para as requisições HTTP do cliente daquela sessão. A proteção TLS do WhatsApp continua ativa. Se a sessão já estiver conectada, use **Desconectar** e **Conectar** para aplicar a mudança sem desvincular o aparelho. Para voltar à conexão padrão, use **Remover proxy** e repita a reconexão. Um proxy configurado e indisponível gera falha de conexão, sem desvio automático para uma conexão direta.
 
-O painel protege a URL com o `JWT_SECRET` estável do servidor e não a devolve ao navegador. O proxy fica fora do arquivo de exportação da sessão. A configuração global de HTTP segue disponível para sessões sem proxy próprio.
+O painel protege a URL completa com o `JWT_SECRET` estável do servidor. Em **Endereço salvo**, exibe o endereço do proxy e indica quando há autenticação. O usuário e a senha ficam armazenados de forma criptografada. O proxy fica fora do arquivo de exportação da sessão. A configuração global de HTTP segue disponível para sessões sem proxy próprio.

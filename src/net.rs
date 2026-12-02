@@ -101,6 +101,29 @@ fn decrypt_session_proxy(session_id: &str, value: &str) -> anyhow::Result<Url> {
     parse_session_proxy(std::str::from_utf8(&plaintext).map_err(|_| failed())?)
 }
 
+#[derive(serde::Serialize)]
+pub(crate) struct SessionProxyEndpoint {
+    address: String,
+    authenticated: bool,
+}
+
+impl From<&Url> for SessionProxyEndpoint {
+    fn from(url: &Url) -> Self {
+        Self {
+            address: url.origin().ascii_serialization(),
+            authenticated: !url.username().is_empty(),
+        }
+    }
+}
+
+pub(crate) fn session_proxy_endpoint(
+    session_id: &str,
+    value: &str,
+) -> anyhow::Result<SessionProxyEndpoint> {
+    let url = decrypt_session_proxy(session_id, value)?;
+    Ok(SessionProxyEndpoint::from(&url))
+}
+
 async fn proxy_addresses(proxy: &Url) -> anyhow::Result<Vec<std::net::SocketAddr>> {
     let host = proxy.host_str().context("Proxy sem host")?.trim_matches(['[', ']']);
     let port = proxy.port_or_known_default().context("Proxy sem porta")?;

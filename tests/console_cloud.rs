@@ -375,7 +375,7 @@ async fn proxy_is_optional_admin_only_and_scoped_to_each_web_session() {
         assert_eq!(status, StatusCode::OK);
         assert!(h.state.session_manager().session_proxy(id).await.unwrap().is_none());
     }
-    let url = "http://tester:fixture-only@8.8.8.8:3128";
+    let url = "http://fixture-user:fixture-only@8.8.8.8:3128";
     let path = "/s/proxy-one/proxy";
     let (status, _, _) = call_bytes(
         app,
@@ -385,7 +385,10 @@ async fn proxy_is_optional_admin_only_and_scoped_to_each_web_session() {
 
     let (status, body) = call(app, console_req(Method::POST, path, Some(json!({"url": url})))).await;
     assert_eq!(status, StatusCode::OK, "{body}");
-    assert_eq!(body, json!({"configured": true}));
+    assert_eq!(body, json!({
+        "configured": true,
+        "endpoint": {"address": "http://8.8.8.8:3128", "authenticated": true}
+    }));
     let stored = h.state.session_manager().session_proxy("proxy-one").await.unwrap().unwrap();
     assert!(!stored.contains("fixture-only"));
     assert!(h.state.session_manager().session_proxy("proxy-two").await.unwrap().is_none());
@@ -393,12 +396,17 @@ async fn proxy_is_optional_admin_only_and_scoped_to_each_web_session() {
     let (_, _, html) = call_bytes(app, console_req(Method::GET, "/s/proxy-one", None)).await;
     let html = String::from_utf8(html).unwrap();
     assert!(html.contains("Proxy configurado"));
+    assert!(html.contains("value=\"http://8.8.8.8:3128\" readonly"));
+    assert!(html.contains("Autenticação configurada"));
+    assert!(!html.contains("fixture-user"));
     assert!(!html.contains("fixture-only"));
     let (_, _, html) = call_bytes(app, console_req(Method::GET, "/s/proxy-two", None)).await;
-    assert!(String::from_utf8(html).unwrap().contains("Sem proxy próprio"));
+    let html = String::from_utf8(html).unwrap();
+    assert!(html.contains("Sem proxy próprio"));
+    assert!(!html.contains("8.8.8.8:3128"));
 
     let (status, body) = call(app, console_req(Method::POST, path, Some(json!({"url": ""})))).await;
     assert_eq!(status, StatusCode::OK, "{body}");
-    assert_eq!(body, json!({"configured": false}));
+    assert_eq!(body, json!({"configured": false, "endpoint": null}));
     assert!(h.state.session_manager().session_proxy("proxy-one").await.unwrap().is_none());
 }

@@ -425,6 +425,7 @@ struct SessionPageData {
     status_label: String,
     phone: Option<String>,
     proxy_configured: bool,
+    proxy_endpoint: Option<crate::net::SessionProxyEndpoint>,
     storage_path: String,
     cloud: Option<CloudPanel>,
 }
@@ -473,11 +474,11 @@ pub async fn session_page(
         app_id: info.cloud_app_id.clone(),
     });
 
-    let proxy_configured = if is_cloud {
-        false
+    let stored_proxy = if is_cloud {
+        None
     } else {
         match state.session_manager().session_proxy(&sid).await {
-            Ok(proxy) => proxy.is_some(),
+            Ok(proxy) => proxy,
             Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "Não foi possível carregar as configurações da sessão.").into_response(),
         }
     };
@@ -491,7 +492,10 @@ pub async fn session_page(
         status_class: cls.to_string(),
         status_label: label.to_string(),
         phone: info.phone_number.clone(),
-        proxy_configured,
+        proxy_configured: stored_proxy.is_some(),
+        proxy_endpoint: stored_proxy
+            .as_deref()
+            .and_then(|value| crate::net::session_proxy_endpoint(&sid, value).ok()),
         storage_path,
         cloud,
     };
@@ -522,20 +526,21 @@ pub async fn save_session_proxy(
         return Err(ApiError::BadRequest("Proxy por número só está disponível no WhatsApp Web".into()));
     }
 
-    let value = match form.url.trim() {
-        "" => None,
+    let (value, endpoint) = match form.url.trim() {
+        "" => (None, None),
         raw => {
             let url = crate::net::parse_session_proxy(raw)
                 .map_err(|e| ApiError::BadRequest(e.to_string()))?;
             crate::net::check_session_proxy(&url).await
                 .map_err(|e| ApiError::BadRequest(e.to_string()))?;
-            Some(crate::net::encrypt_session_proxy(&sid, &url)
-                .map_err(|e| ApiError::Internal(e.to_string()))?)
+            let encrypted = crate::net::encrypt_session_proxy(&sid, &url)
+                .map_err(|e| ApiError::Internal(e.to_string()))?;
+            (Some(encrypted), Some(crate::net::SessionProxyEndpoint::from(&url)))
         }
     };
     manager.set_session_proxy(&sid, value.as_deref()).await
         .map_err(|_| ApiError::Internal("Não foi possível salvar a configuração do proxy".into()))?;
-    Ok(Json(serde_json::json!({"configured": value.is_some()})))
+    Ok(Json(serde_json::json!({"configured": value.is_some(), "endpoint": endpoint})))
 }
 
 fn render_qr(code: &str) -> Result<String, String> {
