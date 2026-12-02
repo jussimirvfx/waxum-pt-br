@@ -31,12 +31,19 @@ for (const name of fs.readdirSync('src/console/templates')) {
   if (!name.endsWith('.hbs')) continue;
   const path = `src/console/templates/${name}`;
   const source = read(path);
+  const legacy = name === 'session.hbs'
+    ? source.replace(/{{! session-proxy-start }}[\s\S]*?{{! session-proxy-end }}/, '')
+    : source;
+  if (name === 'session.hbs') {
+    assert.match(source, /id="proxy-url" type="password"/);
+    assert.match(source, /call\('POST', '\/s\/' \+ enc \+ '\/proxy'/);
+  }
   const attrs = text => [...text.matchAll(/\b([\w-]+)="([^"]*)"/g)]
     .filter(([, key]) => !['aria-label', 'placeholder', 'lang'].includes(key))
     .map(([, key, value]) => [key, value]);
-  assert.deepEqual(attrs(source), attrs(original(path)), `${name}: control attributes changed`);
+  assert.deepEqual(attrs(legacy), attrs(original(path)), `${name}: control attributes changed`);
   const expressions = text => text.match(/{{{?[\s\S]*?}}}?/g) || [];
-  assert.deepEqual(expressions(source), expressions(original(path)), `${name}: template bindings changed`);
+  assert.deepEqual(expressions(legacy), expressions(original(path)), `${name}: template bindings changed`);
   for (const [, script] of source.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)) {
     new vm.Script(script.replace(/{{{(?:sid_json|provider_json)}}}/g, '"qa"'));
   }

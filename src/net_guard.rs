@@ -131,7 +131,7 @@ pub fn safe_http_client() -> &'static reqwest::Client {
     &CLIENT
 }
 
-fn is_globally_routable(ip: IpAddr) -> bool {
+pub(crate) fn is_globally_routable(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => is_globally_routable_v4(v4),
         IpAddr::V6(v6) => match v6.to_ipv4_mapped() {

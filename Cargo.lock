@@ -5513,7 +5513,7 @@ dependencies = [
 
 [[package]]
 name = "waxum"
-version = "0.16.1-pt-br.4"
+version = "0.16.1-pt-br.5"
 dependencies = [
  "aes-gcm 0.10.3",
  "anyhow",
@@ -5542,6 +5542,7 @@ dependencies = [
  "mysql_async",
  "once_cell",
  "parking_lot",
+ "percent-encoding",
  "prometheus",
  "qrcode",
  "rand 0.8.7",

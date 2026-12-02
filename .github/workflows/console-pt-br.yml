@@ -57,17 +57,17 @@ jobs:
           FROM fdciabdul/waxum@sha256:49ea5b8aabe98a4be2ecb2fa05bf804c6a42614250e641ccc6f275b7832d230a
           COPY --chown=1000:1000 --chmod=0755 waxum /app/waxum
           DOCKERFILE
-          docker build --label org.opencontainers.image.revision="$GITHUB_SHA" --label org.opencontainers.image.version=0.16.1-pt-br.4 -t waxum-vfx:0.16.1-pt-br.4 runtime
-          docker run --rm --network none waxum-vfx:0.16.1-pt-br.4 /app/waxum --help
+          docker build --label org.opencontainers.image.revision="$GITHUB_SHA" --label org.opencontainers.image.version=0.16.1-pt-br.5 -t waxum-vfx:0.16.1-pt-br.5 runtime
+          docker run --rm --network none waxum-vfx:0.16.1-pt-br.5 /app/waxum --help
           tar -C runtime -czf dist/waxum-linux-amd64.tar.gz waxum
-          docker save waxum-vfx:0.16.1-pt-br.4 | gzip > dist/waxum-image-linux-amd64.tar.gz
+          docker save waxum-vfx:0.16.1-pt-br.5 | gzip > dist/waxum-image-linux-amd64.tar.gz
           printf '%s\n' "$GITHUB_SHA" > dist/source-commit.txt
           cd dist
           sha256sum *.tar.gz source-commit.txt > SHA256SUMS
       - name: Isolated readiness smoke
         if: ${{ inputs.build_candidate }}
         run: |
-          docker run -d --name waxum-candidate-smoke --network none --read-only --tmpfs /data:rw,mode=1777,size=64m --tmpfs /tmp:rw,mode=1777,size=32m -e SUPERADMIN_TOKEN=ci-fixture-only -e JWT_SECRET=ci-fixture-secret-only -e DATABASE_URL=sqlite:///data/waxum.db -e SQLITE_PATH=/data/waxum.db -e WHATSAPP_STORAGE_PATH=/data/sessions waxum-vfx:0.16.1-pt-br.4
+          docker run -d --name waxum-candidate-smoke --network none --read-only --tmpfs /data:rw,mode=1777,size=64m --tmpfs /tmp:rw,mode=1777,size=32m -e SUPERADMIN_TOKEN=ci-fixture-only -e JWT_SECRET=ci-fixture-secret-only -e DATABASE_URL=sqlite:///data/waxum.db -e SQLITE_PATH=/data/waxum.db -e WHATSAPP_STORAGE_PATH=/data/sessions waxum-vfx:0.16.1-pt-br.5
           for attempt in $(seq 1 15); do
             if docker exec waxum-candidate-smoke /app/waxum --healthcheck; then exit 0; fi
             sleep 1

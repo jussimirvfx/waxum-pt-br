@@ -38,3 +38,12 @@ A criação de PR é opcional e usa este repositório e sua branch padrão
 configurações do GitHub ou fornecer o secret `UPSTREAM_BUMP_TOKEN`. A variável
 de Actions `ENABLE_UPSTREAM_BUMPS=true` também habilita os bumps agendados no
 fork. Nenhum desses modos faz merge ou deploy automático.
+
+
+## Proxy por número
+
+No painel Waxum, abra a sessão de WhatsApp Web e procure **Proxy do número**. A configuração é opcional. Use um proxy HTTP com suporte a `CONNECT`, por exemplo `http://proxy.exemplo:3128`. Quando houver autenticação, use `http://usuario:senha@proxy.exemplo:3128` e codifique caracteres reservados na URL.
+
+O proxy vale para a conexão WebSocket com o WhatsApp e para as requisições HTTP do cliente daquela sessão. A proteção TLS do WhatsApp continua ativa. Se a sessão já estiver conectada, use **Desconectar** e **Conectar** para aplicar a mudança sem desvincular o aparelho. Para voltar à conexão padrão, use **Remover proxy** e repita a reconexão. Um proxy configurado e indisponível gera falha de conexão, sem desvio automático para uma conexão direta.
+
+O painel protege a URL com o `JWT_SECRET` estável do servidor e não a devolve ao navegador. O proxy fica fora do arquivo de exportação da sessão. A configuração global de HTTP segue disponível para sessões sem proxy próprio.

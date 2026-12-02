@@ -1,6 +1,6 @@
 [package]
 name = "waxum"
-version = "0.16.1-pt-br.4"
+version = "0.16.1-pt-br.5"
 edition = "2021"
 authors = ["taqin"]
 license = "MIT"
@@ -84,6 +84,7 @@ aes-gcm = "0.10"
 # URL parsing for the SSRF guard (net_guard.rs) -- validating scheme and
 # host before any server-side fetch of a caller-supplied URL.
 url = "2"
+percent-encoding = "2"
 
 # Link preview thumbnails (link_preview.rs): decode a page's og:image and
 # re-encode it as a small JPEG for ExtendedTextMessage.jpeg_thumbnail.

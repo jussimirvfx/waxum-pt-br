@@ -153,6 +153,49 @@ impl SessionManager {
         }
     }
 
+    // Proxy credentials stay out of the public session type and session ZIP exports.
+    pub async fn session_proxy(&self, id: &str) -> anyhow::Result<Option<String>> {
+        const SELECT: &str = "SELECT session_proxy_encrypted FROM sessions WHERE id = ?";
+        let value = match &self.pool {
+            DbPool::Postgres(pool) => pool.get().await?
+                .query_opt("SELECT session_proxy_encrypted FROM sessions WHERE id = $1", &[&id])
+                .await?.and_then(|row| row.get(0)),
+            DbPool::MySQL(pool) => pool.get_conn().await?
+                .exec_first::<Option<String>, _, _>(SELECT, (id,)).await?.flatten(),
+            DbPool::SQLite(pool) => {
+                let id = id.to_owned();
+                sqlite_blocking(pool, move |conn| {
+                    let rows = sqlite_raw::query(conn, SELECT, &[SQ::Text(id)], |row| row.get_string(0))?;
+                    Ok(rows.into_iter().flatten().next())
+                }).await?
+            }
+        };
+        Ok(value)
+    }
+
+    pub async fn set_session_proxy(&self, id: &str, value: Option<&str>) -> anyhow::Result<()> {
+        const UPDATE: &str = "UPDATE sessions SET session_proxy_encrypted = ? WHERE id = ? AND provider = 'whatsapp_web'";
+        match &self.pool {
+            DbPool::Postgres(pool) => {
+                pool.get().await?.execute(
+                    "UPDATE sessions SET session_proxy_encrypted = $1 WHERE id = $2 AND provider = 'whatsapp_web'",
+                    &[&value, &id],
+                ).await?;
+            }
+            DbPool::MySQL(pool) => {
+                pool.get_conn().await?.exec_drop(UPDATE, (value, id)).await?;
+            }
+            DbPool::SQLite(pool) => {
+                let params = [SQ::from_opt_str(value), SQ::Text(id.to_owned())];
+                sqlite_blocking(pool, move |conn| {
+                    sqlite_raw::execute(conn, UPDATE, &params)?;
+                    Ok(())
+                }).await?;
+            }
+        }
+        Ok(())
+    }
+
     pub async fn get_storage_path(&self, id: &str) -> anyhow::Result<Option<String>> {
         match &self.pool {
             DbPool::Postgres(pool) => {

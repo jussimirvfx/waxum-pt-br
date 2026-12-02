@@ -842,7 +842,6 @@ pub(super) async fn connect_client(
     use whatsapp_rust::bot::Bot;
     use whatsapp_rust::TokioRuntime;
     use whatsapp_rust_sqlite_storage::SqliteStore;
-    use whatsapp_rust_tokio_transport::TokioWebSocketTransportFactory;
 
     let storage_path = state
         .session_manager()
@@ -858,8 +857,9 @@ pub(super) async fn connect_client(
         .map_err(|e| ApiError::Internal(e.to_string()))?;
     let chat_store_backend = backend.clone();
 
-    let transport_factory = TokioWebSocketTransportFactory::new();
-    let http_client = crate::net::build_http_client();
+    let (transport_factory, http_client) = crate::net::session_clients(state.session_manager(), session_id)
+        .await
+        .map_err(|e| ApiError::Internal(e.to_string()))?;
 
     let state_for_events = state.clone();
     let session_id_for_events = session_id.to_string();
@@ -943,7 +943,6 @@ pub(super) async fn connect_client_with_pair_code(
     use whatsapp_rust::pair_code::PairCodeOptions;
     use whatsapp_rust::TokioRuntime;
     use whatsapp_rust_sqlite_storage::SqliteStore;
-    use whatsapp_rust_tokio_transport::TokioWebSocketTransportFactory;
 
     let storage_path = state
         .session_manager()
@@ -959,8 +958,9 @@ pub(super) async fn connect_client_with_pair_code(
         .map_err(|e| ApiError::Internal(e.to_string()))?;
     let chat_store_backend = backend.clone();
 
-    let transport_factory = TokioWebSocketTransportFactory::new();
-    let http_client = crate::net::build_http_client();
+    let (transport_factory, http_client) = crate::net::session_clients(state.session_manager(), session_id)
+        .await
+        .map_err(|e| ApiError::Internal(e.to_string()))?;
 
     let state_for_events = state.clone();
     let session_id_for_events = session_id.to_string();

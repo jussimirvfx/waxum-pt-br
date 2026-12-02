@@ -105,6 +105,7 @@ pub fn console_router() -> Router<AppState> {
         )
         .route("/logout", post(handlers::logout))
         .route("/s/{sid}", get(handlers::session_page))
+        .route("/s/{sid}/proxy", post(handlers::save_session_proxy))
         .route("/qr-svg/{sid}", get(handlers::qr_svg))
         .route("/sessions", post(handlers::create_session_proxy))
         .route(

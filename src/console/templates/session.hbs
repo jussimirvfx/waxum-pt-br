@@ -133,6 +133,26 @@
         </div>
       </div>
     </article>
+    {{! session-proxy-start }}
+    <article class="panel">
+      <header class="panel-head">
+        <span class="panel-title">Proxy do número</span>
+        <span class="panel-note" id="proxy-mode">{{#if proxy_configured}}Proxy configurado{{else}}Sem proxy próprio{{/if}}</span>
+      </header>
+      <form class="panel-body" id="proxy-form">
+        <div class="field">
+          <label for="proxy-url">URL do proxy HTTP CONNECT</label>
+          <input id="proxy-url" type="password" placeholder="http://host:porta" autocomplete="off" maxlength="2048" required>
+          <span class="hint">Se exigir autenticação, use http://usuario:senha@host:porta.</span>
+        </div>
+        <div class="inline-form" style="margin-top:12px">
+          <button class="btn" type="submit">Salvar proxy</button>
+          <button class="btn" type="button" id="proxy-remove" {{#unless proxy_configured}}hidden{{/unless}}>Remover proxy</button>
+        </div>
+        <p id="proxy-feedback" class="hint" role="status" hidden></p>
+      </form>
+    </article>
+    {{! session-proxy-end }}
     {{/if}}
 
     <article class="panel{{#if cloud}} wide{{/if}}">
@@ -266,6 +286,37 @@
     if (seconds < 90) return seconds + ' s';
     if (seconds < 5400) return Math.round(seconds / 60) + ' min';
     return (seconds / 3600).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' h';
+  }
+
+  const proxyForm = $('proxy-form');
+  if (proxyForm) {
+    const proxyUrl = $('proxy-url');
+    const removeProxy = $('proxy-remove');
+    async function saveProxy(url) {
+      const buttons = proxyForm.querySelectorAll('button');
+      buttons.forEach(button => button.disabled = true);
+      show('proxy-feedback', false);
+      try {
+        const result = await call('POST', '/s/' + enc + '/proxy', { url });
+        if (!result.ok || typeof result.json?.configured !== 'boolean') {
+          throw new Error(errorOf(result));
+        }
+        proxyUrl.value = '';
+        setText('proxy-mode', result.json.configured ? 'Proxy configurado' : 'Sem proxy próprio');
+        show('proxy-remove', result.json.configured);
+        setText('proxy-feedback', 'Configuração salva. Se a sessão estiver ativa, desconecte e conecte novamente para aplicar.');
+      } catch (error) {
+        setText('proxy-feedback', error.message || 'Não foi possível salvar a configuração.');
+      } finally {
+        show('proxy-feedback', true);
+        buttons.forEach(button => button.disabled = false);
+      }
+    }
+    proxyForm.addEventListener('submit', event => {
+      event.preventDefault();
+      if (proxyUrl.value.trim()) void saveProxy(proxyUrl.value.trim());
+    });
+    removeProxy.addEventListener('click', () => { void saveProxy(''); });
   }
 
   /* ---- header actions ---- */

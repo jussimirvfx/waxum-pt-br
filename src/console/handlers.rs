@@ -424,6 +424,7 @@ struct SessionPageData {
     status_class: String,
     status_label: String,
     phone: Option<String>,
+    proxy_configured: bool,
     storage_path: String,
     cloud: Option<CloudPanel>,
 }
@@ -472,6 +473,15 @@ pub async fn session_page(
         app_id: info.cloud_app_id.clone(),
     });
 
+    let proxy_configured = if is_cloud {
+        false
+    } else {
+        match state.session_manager().session_proxy(&sid).await {
+            Ok(proxy) => proxy.is_some(),
+            Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "Não foi possível carregar as configurações da sessão.").into_response(),
+        }
+    };
+
     let data = SessionPageData {
         version: env!("CARGO_PKG_VERSION"),
         session_id: sid.clone(),
@@ -481,10 +491,51 @@ pub async fn session_page(
         status_class: cls.to_string(),
         status_label: label.to_string(),
         phone: info.phone_number.clone(),
+        proxy_configured,
         storage_path,
         cloud,
     };
     html(render_page(&format!("Sessão · {}", sid), "session", &data))
+}
+
+#[derive(Deserialize)]
+pub struct SaveSessionProxy {
+    url: String,
+}
+
+pub async fn save_session_proxy(
+    headers: HeaderMap,
+    State(state): State<AppState>,
+    Path(sid): Path<String>,
+    Json(form): Json<SaveSessionProxy>,
+) -> Result<Json<serde_json::Value>, crate::error::ApiError> {
+    use crate::error::ApiError;
+    if require_auth(&headers).is_err() {
+        return Err(ApiError::NotAuthenticated);
+    }
+
+    let manager = state.session_manager();
+    let info = manager.get_session(&sid).await
+        .map_err(|_| ApiError::Internal("Não foi possível consultar a sessão".into()))?
+        .ok_or_else(|| ApiError::SessionNotFound(sid.clone()))?;
+    if crate::api::shared::sessions::handlers::is_cloud_session(&info) {
+        return Err(ApiError::BadRequest("Proxy por número só está disponível no WhatsApp Web".into()));
+    }
+
+    let value = match form.url.trim() {
+        "" => None,
+        raw => {
+            let url = crate::net::parse_session_proxy(raw)
+                .map_err(|e| ApiError::BadRequest(e.to_string()))?;
+            crate::net::check_session_proxy(&url).await
+                .map_err(|e| ApiError::BadRequest(e.to_string()))?;
+            Some(crate::net::encrypt_session_proxy(&sid, &url)
+                .map_err(|e| ApiError::Internal(e.to_string()))?)
+        }
+    };
+    manager.set_session_proxy(&sid, value.as_deref()).await
+        .map_err(|_| ApiError::Internal("Não foi possível salvar a configuração do proxy".into()))?;
+    Ok(Json(serde_json::json!({"configured": value.is_some()})))
 }
 
 fn render_qr(code: &str) -> Result<String, String> {
