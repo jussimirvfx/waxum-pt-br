@@ -45,10 +45,8 @@ pub async fn send_image(
     {
         return Ok(Json(scheduled));
     }
-    execute_image(&state, &session_id, request)
-        .await
-        .map(SendResponse::sent)
-        .map(Json)
+    let message = execute_image(&state, &session_id, request).await?;
+    confirmed_send_response(&state, &session_id, message).await
 }
 
 /// Core send logic for `image` messages, split out of the HTTP handler so
@@ -184,10 +182,8 @@ pub async fn send_video(
     {
         return Ok(Json(scheduled));
     }
-    execute_video(&state, &session_id, request)
-        .await
-        .map(SendResponse::sent)
-        .map(Json)
+    let message = execute_video(&state, &session_id, request).await?;
+    confirmed_send_response(&state, &session_id, message).await
 }
 
 /// Core send logic for `video` messages, split out of the HTTP handler so
@@ -323,10 +319,8 @@ pub async fn send_audio(
     {
         return Ok(Json(scheduled));
     }
-    execute_audio(&state, &session_id, request)
-        .await
-        .map(SendResponse::sent)
-        .map(Json)
+    let message = execute_audio(&state, &session_id, request).await?;
+    confirmed_send_response(&state, &session_id, message).await
 }
 
 /// Core send logic for `audio` messages, split out of the HTTP handler so
@@ -460,10 +454,8 @@ pub async fn send_document(
     {
         return Ok(Json(scheduled));
     }
-    execute_document(&state, &session_id, request)
-        .await
-        .map(SendResponse::sent)
-        .map(Json)
+    let message = execute_document(&state, &session_id, request).await?;
+    confirmed_send_response(&state, &session_id, message).await
 }
 
 /// Core send logic for `document` messages, split out of the HTTP handler so
@@ -600,10 +592,8 @@ pub async fn send_sticker(
     {
         return Ok(Json(scheduled));
     }
-    execute_sticker(&state, &session_id, request)
-        .await
-        .map(SendResponse::sent)
-        .map(Json)
+    let message = execute_sticker(&state, &session_id, request).await?;
+    confirmed_send_response(&state, &session_id, message).await
 }
 
 /// Core send logic for `sticker` messages, split out of the HTTP handler so

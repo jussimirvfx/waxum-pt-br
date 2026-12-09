@@ -44,10 +44,8 @@ pub async fn send_location(
     {
         return Ok(Json(scheduled));
     }
-    execute_location(&state, &session_id, request)
-        .await
-        .map(SendResponse::sent)
-        .map(Json)
+    let message = execute_location(&state, &session_id, request).await?;
+    confirmed_send_response(&state, &session_id, message).await
 }
 
 /// Core send logic for `location` messages, split out of the HTTP handler so
@@ -160,10 +158,8 @@ pub async fn send_contact(
     {
         return Ok(Json(scheduled));
     }
-    execute_contact(&state, &session_id, request)
-        .await
-        .map(SendResponse::sent)
-        .map(Json)
+    let message = execute_contact(&state, &session_id, request).await?;
+    confirmed_send_response(&state, &session_id, message).await
 }
 
 /// Core send logic for `contact` messages, split out of the HTTP handler so
