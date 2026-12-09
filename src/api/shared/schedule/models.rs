@@ -15,7 +15,7 @@ use utoipa::ToSchema;
 /// Lifecycle of a parked scheduled message.
 ///
 /// `pending` — waiting for its `send_at`; `sending` — claimed by the
-/// scheduler and mid-dispatch (transient); `sent` — delivered,
+/// scheduler and mid-dispatch (transient); `sent` — dispatched,
 /// `message_id` set; `failed` — dispatch errored, `error` set;
 /// `cancelled` — revoked via the DELETE endpoint before it fired.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -130,9 +130,15 @@ pub struct ScheduledFleetQuery {
 /// `send_at` identify the scheduler row.
 #[derive(Debug, Serialize, ToSchema)]
 pub struct SendResponse {
-    /// `sent` when delivered immediately, `pending` when scheduled.
+    /// `sent` when sent, `pending` when scheduled. Immediate Web sends can
+    /// report `unconfirmed` or `rejected` when the server ACK is missing
+    /// or negative. These outcomes retain the original message ID.
     #[schema(example = "sent")]
     pub status: String,
+
+    /// Acceptance by the WhatsApp Web server, independent of delivery to a device.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub server_ack: Option<bool>,
 
     #[schema(example = "3EB0C8F1A2B3C4D5E6")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -159,6 +165,7 @@ impl SendResponse {
     pub fn sent(resp: crate::api::shared::messages::models::MessageResponse) -> Self {
         SendResponse {
             status: "sent".to_string(),
+            server_ack: None,
             message_id: Some(resp.message_id),
             timestamp: Some(resp.timestamp),
             to: Some(resp.to),
@@ -167,10 +174,22 @@ impl SendResponse {
         }
     }
 
+    /// Attach the outcome of checking the original WhatsApp Web send.
+    pub fn with_server_ack(mut self, ack: Option<bool>) -> Self {
+        self.server_ack = Some(ack == Some(true));
+        self.status = match ack {
+            Some(true) => "sent",
+            Some(false) => "rejected",
+            None => "unconfirmed",
+        }.to_string();
+        self
+    }
+
     /// Build the reply for a freshly parked scheduled message.
     pub fn scheduled(schedule_id: String, send_at: DateTime<Utc>) -> Self {
         SendResponse {
             status: "pending".to_string(),
+            server_ack: None,
             message_id: None,
             timestamp: None,
             to: None,

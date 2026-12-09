@@ -44,10 +44,8 @@ pub async fn send_text(
     {
         return Ok(Json(scheduled));
     }
-    execute_text(&state, &session_id, request)
-        .await
-        .map(SendResponse::sent)
-        .map(Json)
+    let message = execute_text(&state, &session_id, request).await?;
+    confirmed_send_response(&state, &session_id, message).await
 }
 
 /// Core send logic for `text` messages, split out of the HTTP handler so

@@ -1,10 +1,14 @@
 //! Helpers shared by every send handler: client and JID resolution, media
 //! decoding, Cloud API response shaping and the auto-presence typing delay.
 
+use axum::Json;
 use base64::Engine;
+use std::time::Duration;
 use wacore_binary::jid::Jid;
+use whatsapp_rust_chat_store::MessageStatus;
 
 use crate::api::shared::messages::models::*;
+use crate::api::shared::schedule::models::SendResponse;
 use crate::error::ApiError;
 use crate::state::AppState;
 
@@ -21,6 +25,53 @@ pub(super) fn cloud_message_response(resp: serde_json::Value, to: String) -> Mes
         message_id,
         timestamp: chrono::Utc::now().timestamp(),
         to,
+    }
+}
+
+/// Confirm the original Web send using the ACK already tracked by the chat store.
+/// A socket write alone can produce an ID before WhatsApp accepts the message.
+pub(super) async fn confirmed_send_response(
+    state: &AppState,
+    session_id: &str,
+    message: MessageResponse,
+) -> Result<Json<SendResponse>, ApiError> {
+    if message.message_id.trim().is_empty() {
+        return Err(ApiError::Internal("The provider did not return a message ID".into()));
+    }
+    let Some(store) = chat_store(state, session_id) else {
+        // Cloud already returns a provider-assigned ID from the Graph API.
+        let cloud = state.session_manager().get_session(session_id).await?
+            .is_some_and(|session| session.provider == "whatsapp_cloud");
+        let result = SendResponse::sent(message);
+        return Ok(Json(if cloud { result } else { result.with_server_ack(None) }));
+    };
+    let chat = parse_jid(&message.to)?;
+    let ack = tokio::time::timeout(Duration::from_secs(6), async {
+        loop {
+            match store.message(&chat, &message.message_id).await {
+                Ok(Some(row)) if row.from_me => {
+                    if let Some(accepted) = server_ack_status(row.status) {
+                        return Some(accepted);
+                    }
+                }
+                Err(_) => return None,
+                _ => {}
+            }
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
+    })
+    .await
+    .ok()
+    .flatten();
+    Ok(Json(SendResponse::sent(message).with_server_ack(ack)))
+}
+
+fn server_ack_status(status: MessageStatus) -> Option<bool> {
+    match status {
+        MessageStatus::Pending => None,
+        MessageStatus::Error => Some(false),
+        MessageStatus::ServerAck | MessageStatus::Delivered | MessageStatus::Read
+        | MessageStatus::Played => Some(true),
     }
 }
 
@@ -332,5 +383,33 @@ mod tests {
     fn parse_presence_delay_caps_absurd_values() {
         assert_eq!(parse_presence_delay(Some("600000")), 10_000);
         assert_eq!(parse_presence_delay(Some(&u64::MAX.to_string())), 10_000);
+    }
+}
+
+#[cfg(test)]
+mod server_ack_tests {
+    use super::{MessageResponse, MessageStatus, SendResponse, server_ack_status};
+
+    #[test]
+    fn an_offline_recipient_does_not_block_a_server_ack() {
+        assert_eq!(server_ack_status(MessageStatus::ServerAck), Some(true));
+        assert_eq!(server_ack_status(MessageStatus::Pending), None);
+        assert_eq!(server_ack_status(MessageStatus::Error), Some(false));
+        assert_eq!(server_ack_status(MessageStatus::Delivered), Some(true));
+        assert_eq!(server_ack_status(MessageStatus::Read), Some(true));
+    }
+
+    #[test]
+    fn an_unconfirmed_send_retains_its_id_for_follow_up() {
+        for (ack, status) in [(None, "unconfirmed"), (Some(false), "rejected"), (Some(true), "sent")] {
+            let response = SendResponse::sent(MessageResponse {
+                message_id: "TEST-1".into(),
+                timestamp: 123,
+                to: "551100000000@s.whatsapp.net".into(),
+            }).with_server_ack(ack);
+            assert_eq!(response.status, status);
+            assert_eq!(response.message_id.as_deref(), Some("TEST-1"));
+            assert_eq!(response.server_ack, Some(ack == Some(true)));
+        }
     }
 }

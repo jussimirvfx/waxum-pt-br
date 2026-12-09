@@ -45,10 +45,8 @@ pub async fn send_poll(
     {
         return Ok(Json(scheduled));
     }
-    execute_poll(&state, &session_id, request)
-        .await
-        .map(SendResponse::sent)
-        .map(Json)
+    let message = execute_poll(&state, &session_id, request).await?;
+    confirmed_send_response(&state, &session_id, message).await
 }
 
 /// Core send logic for `poll` messages, split out of the HTTP handler so
@@ -156,10 +154,8 @@ pub async fn send_buttons(
     {
         return Ok(Json(scheduled));
     }
-    execute_buttons(&state, &session_id, request)
-        .await
-        .map(SendResponse::sent)
-        .map(Json)
+    let message = execute_buttons(&state, &session_id, request).await?;
+    confirmed_send_response(&state, &session_id, message).await
 }
 
 /// Core send logic for `buttons` messages, split out of the HTTP handler so
@@ -298,10 +294,8 @@ pub async fn send_list(
     {
         return Ok(Json(scheduled));
     }
-    execute_list(&state, &session_id, request)
-        .await
-        .map(SendResponse::sent)
-        .map(Json)
+    let message = execute_list(&state, &session_id, request).await?;
+    confirmed_send_response(&state, &session_id, message).await
 }
 
 /// Core send logic for `list` messages, split out of the HTTP handler so
@@ -466,10 +460,8 @@ pub async fn send_interactive(
     {
         return Ok(Json(scheduled));
     }
-    execute_interactive(&state, &session_id, request)
-        .await
-        .map(SendResponse::sent)
-        .map(Json)
+    let message = execute_interactive(&state, &session_id, request).await?;
+    confirmed_send_response(&state, &session_id, message).await
 }
 
 /// Core send logic for `interactive` messages, split out of the HTTP handler so
@@ -617,10 +609,8 @@ pub async fn send_cta_url(
     {
         return Ok(Json(scheduled));
     }
-    execute_cta_url(&state, &session_id, request)
-        .await
-        .map(SendResponse::sent)
-        .map(Json)
+    let message = execute_cta_url(&state, &session_id, request).await?;
+    confirmed_send_response(&state, &session_id, message).await
 }
 
 /// Core send logic for `cta-url` messages, split out of the HTTP handler so
@@ -776,10 +766,8 @@ pub async fn send_quick_reply(
     {
         return Ok(Json(scheduled));
     }
-    execute_quick_reply(&state, &session_id, request)
-        .await
-        .map(SendResponse::sent)
-        .map(Json)
+    let message = execute_quick_reply(&state, &session_id, request).await?;
+    confirmed_send_response(&state, &session_id, message).await
 }
 
 /// Core send logic for `quick-reply` messages, split out of the HTTP handler so
